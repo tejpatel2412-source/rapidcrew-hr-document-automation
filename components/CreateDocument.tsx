@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { liveQuery } from 'dexie';
 import { Download, FileCheck2, Printer, Save, X } from 'lucide-react';
 import { AppShell } from './AppShell';
 import { Button, Card, Field, PageHeader, SelectField, TextAreaField, Toast } from './ui';
@@ -43,6 +44,7 @@ export default function CreateDocument(){
 
  useEffect(()=>{
    const refresh=()=>{void refreshData()};
+   const companyUpdates=liveQuery(()=>db.company.get('company')).subscribe({next:setCompany,error:()=>setLoadError('Unable to load company settings.')});
    const visible=()=>{if(document.visibilityState==='visible')refresh()};
    window.addEventListener('focus',refresh);
    window.addEventListener('rapidcrew-data-changed',refresh as EventListener);
@@ -57,6 +59,7 @@ export default function CreateDocument(){
      }catch{setLoadError('Unable to load saved HR data. Reopen the CRM before exporting.');}finally{setLoading(false);}
    })();
    return ()=>{
+     companyUpdates.unsubscribe();
      window.removeEventListener('focus',refresh);
      window.removeEventListener('rapidcrew-data-changed',refresh as EventListener);
      document.removeEventListener('visibilitychange',visible);
@@ -114,7 +117,7 @@ export default function CreateDocument(){
    // Issued offer snapshots keep the settings and assets in use at export time.
    const previous=currentDoc.type==='offer-letter'?await db.history.get(currentDoc.id):undefined;
    const recordId=previous?uid():currentDoc.id;
-   await db.history.put({id:recordId,documentType:currentDoc.type,employeeName:currentDoc.offerEmployeeName??historyEmployee.fullName,createdAt:new Date().toISOString(),templateName:historyTemplate.name,document:{...currentDoc,id:recordId,customBodyHtml:currentDoc.customBodyHtml??historyTemplate.bodyHtml,updatedAt:new Date().toISOString()},...(currentDoc.type==='offer-letter'?{offerSnapshot:{company:historyCompany,employee:historyEmployee,template:historyTemplate}}:{})});
+   await db.history.put({id:recordId,documentType:currentDoc.type,employeeName:currentDoc.offerEmployeeName??historyEmployee.fullName,createdAt:new Date().toISOString(),templateName:historyTemplate.name,document:{...currentDoc,id:recordId,customBodyHtml:currentDoc.type==='offer-letter'?(currentDoc.customBodyHtml??historyTemplate.bodyHtml):currentDoc.customBodyHtml,updatedAt:new Date().toISOString()},...(currentDoc.type==='offer-letter'?{offerSnapshot:{company:historyCompany,employee:historyEmployee,template:historyTemplate}}:{})});
  }
  async function runExport(kind:'pdf'|'docx'){
    if(loading||loadError)return;
@@ -147,10 +150,10 @@ export default function CreateDocument(){
   <div className={`no-print space-y-5 ${mobileTab==='preview'||mobileTab==='export'?'hidden lg:block':''}`}>
    <Card className="p-5"><div className="grid gap-4"><SelectField label="Document Type" value={doc.type} onChange={e=>changeType(e.target.value as DocumentType)}>{Object.entries(names).map(([v,n])=><option key={v} value={v}>{n}</option>)}</SelectField><SelectField label={doc.type==='offer-letter'||doc.type==='internship-offer-letter'?'Employee / Candidate *':'Employee *'} value={doc.employeeId} onChange={e=>changeEmployee(e.target.value)}><option value="">Select saved employee</option>{employees.map(e=><option key={e.id} value={e.id}>{e.fullName} · {e.employeeId}</option>)}</SelectField></div></Card>
    {employee&&<Card className="p-5"><div className="mb-3 text-sm font-bold">Auto-filled Details</div><div className="grid grid-cols-2 gap-3 text-xs"><Info k="Name" v={employee.fullName}/><Info k="Designation" v={employee.designation}/><Info k="Department" v={employee.department}/><Info k="Joining Date" v={employee.joiningDate}/><Info k="Work Location" v={employee.workLocation}/><Info k="CTC" v={employee.ctc}/>{doc.type==='salary-slip'&&<><Info k="PAN" v={employee.pan}/><Info k="PF / UAN" v={[employee.pfNumber,employee.uan].filter(Boolean).join(' / ')}/></>}</div></Card>}
-   {doc.type==='offer-letter'&&<Card className="p-5"><SelectField label="Offer Letter Template" value={template?.id||''} onChange={e=>{const next={...docRef.current,templateId:e.target.value,customBodyHtml:undefined};docRef.current=next;setDoc(next)}}>{matching.map(t=><option key={t.id} value={t.id}>{t.name}{t.isDefault?' (approved/default)':''}</option>)}</SelectField><div className="mt-2 text-xs text-gray-600">Previous templates remain available. The approved format includes salary in words and the configured HR signature.</div></Card>}
+   {doc.type==='offer-letter'&&<Card className="p-5"><SelectField label="Offer Letter Template" value={template?.id||''} onChange={e=>{const next={...docRef.current,templateId:e.target.value,includeStamp:matching.find(t=>t.id===e.target.value)?.includeStampByDefault??true,customBodyHtml:undefined};docRef.current=next;setDoc(next)}}>{matching.map(t=><option key={t.id} value={t.id}>{t.name}{t.isDefault?' (approved/default)':''}</option>)}</SelectField><div className="mt-2 text-xs text-gray-600">Previous templates remain available. The approved format includes salary in words and the configured HR signature.</div></Card>}
    <SpecificFields doc={doc} employee={employee} patch={patch} patchSalary={patchSalary}/>
    <AuthorizationOptions company={company} doc={doc} patch={patch}/>
-   {doc.type!=='salary-slip'&&template&&<details open={doc.type==='offer-letter'} className="rounded-xl border border-gray-200 bg-white"><summary className="cursor-pointer px-5 py-4 text-sm font-bold">Live Letter Wording / Template</summary><div className="border-t border-gray-100 p-5"><p className="mb-3 text-xs text-gray-500">To add space after a paragraph, put the cursor at the end and press Enter twice, or use + Paragraph Space above. Blank lines appear in the live preview and in PDF/Word downloads. The Space bar adds spaces inside a line.</p><RichTextEditor value={doc.customBodyHtml ?? template.bodyHtml} onChange={html=>patch('customBodyHtml',html)}/><div className="mt-3 flex flex-wrap gap-2"><Button variant="secondary" onClick={resetWordingToTemplate}>Reset to Saved Template</Button>{doc.type==='offer-letter'&&<Button variant="secondary" onClick={()=>patch('customBodyHtml',defaultOfferLetterBody)}>Restore Approved Offer Wording</Button>}<Button onClick={saveCurrentWordingToTemplate}><Save size={16}/>Save Wording to Template</Button></div></div></details>}
+   {doc.type!=='salary-slip'&&template&&<details open={doc.type==='offer-letter'} className="rounded-xl border border-gray-200 bg-white"><summary className="cursor-pointer px-5 py-4 text-sm font-bold">Live Letter Wording / Template</summary><div className="border-t border-gray-100 p-5"><p className="mb-3 text-xs text-gray-500">To add space after a paragraph, put the cursor at the end and press Enter twice, or use + Paragraph Space above. Blank lines appear in the live preview and in PDF/Word downloads. The Space bar adds spaces inside a line.</p>{doc.type==='offer-letter'&&<div className="mb-3 rounded bg-gray-50 p-2 text-xs"><b>Supported offer variables:</b> <code>{'{{offer_header}}, {{employee_id}}, {{employee_name}}, {{designation}}, {{offer_date}}, {{joining_date}}, {{annual_ctc}}, {{ctc_in_words}}, {{company_name}}, {{hr_signature}}, {{hr_name}}, {{hr_designation}}'}</code></div>}<RichTextEditor value={doc.customBodyHtml ?? template.bodyHtml} onChange={html=>patch('customBodyHtml',html)}/><div className="mt-3 flex flex-wrap gap-2"><Button variant="secondary" onClick={resetWordingToTemplate}>Reset to Saved Template</Button>{doc.type==='offer-letter'&&<Button variant="secondary" onClick={()=>patch('customBodyHtml',defaultOfferLetterBody)}>Restore Approved Offer Wording</Button>}<Button onClick={saveCurrentWordingToTemplate}><Save size={16}/>Save Wording to Template</Button></div></div></details>}
    <Button className="w-full py-3" disabled={loading||!!loadError} onClick={()=>setReview(true)}><FileCheck2 size={18}/>Final Review</Button>
   </div>
   <div className={`${mobileTab==='edit'||mobileTab==='export'?'hidden lg:block':''}`}><div className="lg:sticky lg:top-6"><DocumentPreview company={company} employee={employee} doc={doc} template={template}/></div></div>
