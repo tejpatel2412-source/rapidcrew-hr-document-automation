@@ -95,7 +95,7 @@ export function resolveOfferLetter(company:CompanyData|undefined,employee:Employ
       blocks.splice(signatureIndex,0,{kind:'signature',align:'left',runs:[]});
       if(!used.has('hr_name')&&!used.has('signatory_name')&&!used.has('hr_designation')&&!used.has('signatory_designation'))blocks.splice(signatureIndex+1,0,paragraph(values.company_name,true));
     }
-    const after=signatureIndex+1;
+    const after=signatureIndex+1+(blocks[signatureIndex+1]?.runs.map(r=>r.text).join('')===values.company_name?1:0);
     if(!used.has('hr_name')&&!used.has('signatory_name'))blocks.splice(after,0,paragraph(company?.signatoryName||'',true));
     if(!used.has('hr_designation')&&!used.has('signatory_designation'))blocks.splice(after+(!used.has('hr_name')&&!used.has('signatory_name')?1:0),0,paragraph(company?.signatoryDesignation||''));
     if(!signatureEnabled)blocks.unshift(paragraph('UNSIGNED DRAFT — not an issued offer',true));
