@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, FileCheck2, Printer, Save, X } from 'lucide-react';
 import { AppShell } from './AppShell';
 import { Button, Card, Field, PageHeader, SelectField, TextAreaField, Toast } from './ui';
@@ -22,6 +22,7 @@ export default function CreateDocument(){
  const [employees,setEmployees]=useState<EmployeeData[]>([]);
  const [templates,setTemplates]=useState<TemplateData[]>([]);
  const [doc,setDoc]=useState<DocumentData>(newDoc('experience-letter'));
+ const docRef=useRef<DocumentData>(doc);
  const [review,setReview]=useState(false);
  const [toast,setToast]=useState('');
  const [busy,setBusy]=useState(false);
@@ -32,6 +33,8 @@ export default function CreateDocument(){
    const [c,e,t]=await Promise.all([db.company.get('company'),db.employees.toArray(),db.templates.toArray()]);
    setCompany(c);setEmployees(e);setTemplates(t);
  }
+
+ useEffect(()=>{docRef.current=doc},[doc]);
 
  useEffect(()=>{
    const refresh=()=>{void refreshData()};
@@ -74,8 +77,8 @@ export default function CreateDocument(){
  const errors=useMemo(()=>validateForExport(company,employee,doc,template),[company,employee,doc,template]);
  function changeType(type:DocumentType){setDoc(newDoc(type));setMobileTab('edit')}
  function changeEmployee(employeeId:string){setDoc(d=>({...d,employeeId,...(d.type==='offer-letter'?{offerEmployeeName:undefined,offerDesignation:undefined,offerDepartment:undefined,offerJoiningDate:undefined,offerWorkLocation:undefined,offerCtc:undefined,offerEmploymentType:undefined}:{}),updatedAt:new Date().toISOString()}))}
- const patch:PatchDocument=(key,value)=>setDoc(d=>({...d,[key]:value,updatedAt:new Date().toISOString()}));
- function patchSalary(k:keyof SalaryComponents,v:string){setDoc(d=>({...d,salary:{...d.salary!,[k]:v},updatedAt:new Date().toISOString()}))}
+ const patch:PatchDocument=(key,value)=>setDoc(d=>{const next={...d,[key]:value,updatedAt:new Date().toISOString()};docRef.current=next;return next});
+ function patchSalary(k:keyof SalaryComponents,v:string){setDoc(d=>{const next={...d,salary:{...d.salary!,[k]:v},updatedAt:new Date().toISOString()};docRef.current=next;return next})}
  async function saveCurrentWordingToTemplate(){
    if(!template)return;
    const bodyHtml=doc.customBodyHtml??template.bodyHtml;
@@ -87,37 +90,39 @@ export default function CreateDocument(){
    say('Template wording saved. Preview and downloads now use this version.');
  }
  function resetWordingToTemplate(){setDoc(d=>({...d,customBodyHtml:undefined,updatedAt:new Date().toISOString()}));say('Using saved template wording.');}
- async function latestDocumentData(){
+ async function latestDocumentData(currentDoc=docRef.current){
    const [freshCompany,freshEmployee,freshTemplates]=await Promise.all([
      db.company.get('company'),
-     doc.employeeId?db.employees.get(doc.employeeId):Promise.resolve(undefined),
-     db.templates.where('type').equals(doc.type).toArray(),
+     currentDoc.employeeId?db.employees.get(currentDoc.employeeId):Promise.resolve(undefined),
+     db.templates.where('type').equals(currentDoc.type).toArray(),
    ]);
-   const freshTemplate=freshTemplates.find(t=>t.id===doc.templateId)||freshTemplates.find(t=>t.isDefault)||freshTemplates[0];
+   const freshTemplate=freshTemplates.find(t=>t.id===currentDoc.templateId)||freshTemplates.find(t=>t.isDefault)||freshTemplates[0];
    if(freshCompany)setCompany(freshCompany);
    if(freshEmployee)setEmployees(list=>list.map(item=>item.id===freshEmployee.id?freshEmployee:item));
-   if(freshTemplates.length)setTemplates(current=>[...current.filter(t=>t.type!==doc.type),...freshTemplates]);
+   if(freshTemplates.length)setTemplates(current=>[...current.filter(t=>t.type!==currentDoc.type),...freshTemplates]);
    return {freshCompany,freshEmployee,freshTemplate};
  }
- async function storeHistory(historyEmployee=employee,historyTemplate=template){if(!historyEmployee||!historyTemplate)return;await db.history.put({id:doc.id,documentType:doc.type,employeeName:historyEmployee.fullName,createdAt:new Date().toISOString(),templateName:historyTemplate.name,document:{...doc,updatedAt:new Date().toISOString()}})}
+ async function storeHistory(currentDoc:DocumentData,historyEmployee=employee,historyTemplate=template){if(!historyEmployee||!historyTemplate)return;await db.history.put({id:currentDoc.id,documentType:currentDoc.type,employeeName:historyEmployee.fullName,createdAt:new Date().toISOString(),templateName:historyTemplate.name,document:{...currentDoc,updatedAt:new Date().toISOString()}})}
  async function runExport(kind:'pdf'|'docx'){
    setBusy(true);
    try{
-     const {freshCompany,freshEmployee,freshTemplate}=await latestDocumentData();
-     const currentErrors=validateForExport(freshCompany,freshEmployee,doc,freshTemplate);
+     const currentDoc=docRef.current;
+     const {freshCompany,freshEmployee,freshTemplate}=await latestDocumentData(currentDoc);
+     const currentErrors=validateForExport(freshCompany,freshEmployee,currentDoc,freshTemplate);
      if(currentErrors.length){say(currentErrors[0]);return}
      if(!freshCompany||!freshEmployee||!freshTemplate)return;
-     await storeHistory(freshEmployee,freshTemplate);
-     if(kind==='pdf')await downloadPdf(freshCompany,freshEmployee,doc,freshTemplate);
-     else await downloadDocx(freshCompany,freshEmployee,doc,freshTemplate);
+     await storeHistory(currentDoc,freshEmployee,freshTemplate);
+     if(kind==='pdf')await downloadPdf(freshCompany,freshEmployee,currentDoc,freshTemplate);
+     else await downloadDocx(freshCompany,freshEmployee,currentDoc,freshTemplate);
      say(kind==='pdf'?'PDF downloaded with latest data':'Word file generated with latest data');
    }catch(e){console.error(e);say(kind==='pdf'?'Unable to generate PDF.':'Unable to create Word document.')}finally{setBusy(false)}
  }
  async function print(){
-   const {freshCompany,freshEmployee,freshTemplate}=await latestDocumentData();
-   const currentErrors=validateForExport(freshCompany,freshEmployee,doc,freshTemplate);
+   const currentDoc=docRef.current;
+   const {freshCompany,freshEmployee,freshTemplate}=await latestDocumentData(currentDoc);
+   const currentErrors=validateForExport(freshCompany,freshEmployee,currentDoc,freshTemplate);
    if(currentErrors.length){say(currentErrors[0]);return}
-   await storeHistory(freshEmployee,freshTemplate);
+   await storeHistory(currentDoc,freshEmployee,freshTemplate);
    requestAnimationFrame(()=>window.print());
  }
 

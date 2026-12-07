@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultCompany } from '../lib/defaults';
-import { migrateAuthorizationAlignmentRecord, migrateCompanyRecord, migrateDocumentRecord, migrateLetterheadCompanyRecord, migrateRapidcrewDefaultsV5, migrateTemplateRecord } from '../lib/migrations';
+import { migrateAuthorizationAlignmentRecord, migrateCompanyRecord, migrateDocumentRecord, migrateLetterheadCompanyRecord, migrateOfferTemplateV6, migrateRapidcrewDefaultsV5, migrateTemplateRecord } from '../lib/migrations';
 import type { CompanyData, DocumentData, TemplateData } from '../lib/types';
 
 describe('browser data migration', () => {
@@ -61,6 +61,17 @@ describe('browser data migration', () => {
     const migrated = migrateTemplateRecord(template);
     expect(migrated.bodyHtml).toBe('<p>Keep me</p>');
     expect(migrated.includeStampByDefault).toBe(true);
+  });
+
+  it('upgrades only the default Offer Letter to the new Rapidcrew structure', () => {
+    const offer = { id: 'default-offer-letter', type: 'offer-letter', name: 'Old Offer', bodyHtml: '<p>Old wording</p>', isDefault: true, createdAt: '', updatedAt: '' } as TemplateData;
+    const migrated = migrateOfferTemplateV6(offer);
+    expect(migrated.name).toBe('Rapidcrew Offer Letter');
+    expect(migrated.bodyHtml).toContain('Acceptance of Offer');
+    expect(migrated.bodyHtml).toContain('All Educational certificates');
+
+    const custom = { ...offer, id: 'custom-offer', name: 'Keep Custom', bodyHtml: '<p>Keep custom wording</p>', isDefault: false } as TemplateData;
+    expect(migrateOfferTemplateV6(custom).bodyHtml).toBe('<p>Keep custom wording</p>');
   });
 
   it('turns salary stamp on for legacy salary documents and templates', () => {

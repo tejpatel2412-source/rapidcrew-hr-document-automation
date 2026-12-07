@@ -90,6 +90,7 @@ export function placeholderMap(company: CompanyData | undefined, employee: Emplo
     employment_type: employmentType,
     reporting_manager: reportingManager,
     signatory_name: company?.signatoryName || '',
+    signatory_designation: company?.signatoryDesignation || '',
     salary_month: doc.salaryMonth || '',
     salary_year: doc.salaryYear || '',
     probation_period: probation,
