@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 
 const PASSWORD='Buzzinga@0';
@@ -18,6 +19,8 @@ async function seedCompanyAndEmployee(page:Page){
   await page.getByLabel('Authorized Signatory Name').fill('HR Manager');
   await page.getByLabel('Authorized Signatory Designation').fill('Authorized Signatory');
   await page.getByLabel('Upload Official Company Stamp').setInputFiles(stampPath);
+  // Synthetic image only, not an actual authorized signature.
+  await page.getByLabel('Upload Authorized Signature').setInputFiles({name:'test-signature.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==','base64')});
   await page.getByRole('button',{name:'Save Company'}).click();
 
   await page.goto('/employees');
@@ -124,6 +127,7 @@ test('experience PDF and offer DOCX export while using the shared stamp',async({
 
   await page.goto('/create?type=offer-letter');
   await page.getByLabel('Employee / Candidate *').selectOption({label:'Swarn Sharma · 43'});
+  await page.getByLabel('Annual CTC',{exact:true}).fill('480000');
   await expect(page.locator('#official-document').getByAltText('Official company stamp')).toBeVisible();
   await page.getByRole('button',{name:'Final Review'}).click();
   const docxPromise=page.waitForEvent('download');
@@ -187,9 +191,47 @@ test('offer letter left-side edits update the live document immediately',async({
 
   await expect(document.getByText(/Live Edit Candidate/)).toBeVisible();
   await expect(document.getByText(/Senior Consultant/)).toBeVisible();
-  await expect(document.getByText(/Client Success/)).toBeVisible();
-  await expect(document.getByText(/Ahmedabad/)).toBeVisible();
+  await expect(document.getByText(/Nine Lakh/)).toBeVisible();
+  await expect(document.getByText(/1st December, 2026/)).toBeVisible();
   await expect(page.getByText('Live Letter Wording / Template')).toBeVisible();
   await expect(page.getByRole('button',{name:'Save Wording to Template'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Reset to Saved Template'})).toBeVisible();
+});
+
+
+test('approved offer exports latest resolved values, real selectable PDF and editable DOCX',async({page})=>{
+  await page.goto('/create?type=offer-letter');
+  await page.getByLabel('Employee / Candidate *').selectOption({label:'Swarn Sharma · 43'});
+  await page.getByLabel('Employee ID',{exact:true}).fill('00262');
+  await page.getByLabel('Candidate Name',{exact:true}).fill('TEST Candidate');
+  await page.getByLabel('Offer Date',{exact:true}).fill('2025-12-04');
+  await page.getByLabel('Joining Date',{exact:true}).fill('2025-12-10');
+  await page.getByLabel('Annual CTC',{exact:true}).fill('480000');
+  const preview=page.locator('#official-document');
+  await expect(preview).toContainText('Four Lakh Eighty Thousand');
+  await expect(preview.locator('ol li')).toHaveCount(7);
+  await expect(preview.getByAltText('Authorized HR signature')).toHaveCount(1);
+  await page.getByRole('button',{name:'Final Review'}).click();
+  await expect(page.getByText('✓ READY TO EXPORT')).toBeVisible();
+  const pdfEvent=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Download PDF'}).click();
+  const pdfFile=await (await pdfEvent).path();
+  expect((await readFile(pdfFile!)).subarray(0,4).toString()).toBe('%PDF');
+  if(process.env.CI){
+    const info=execFileSync('pdfinfo',[pdfFile!],{encoding:'utf8'});
+    expect(info).toMatch(/Pages:\s+1\b/);
+    const text=execFileSync('pdftotext',[pdfFile!,'-'],{encoding:'utf8'}).replace(/\s+/g,' ');
+    for(const value of ['00262','04/12/2025','10th December, 2025','4,80,000','Four Lakh Eighty Thousand','TEST Candidate','HR Manager'])expect(text).toContain(value);
+    expect(text).not.toContain('{{');expect(text).not.toContain('__RAPIDCREW_');
+    expect(text).toContain('7.');expect(text).not.toContain('/p>');
+  }
+  const wordEvent=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Download Word'}).click();
+  const docxFile=await (await wordEvent).path();
+  expect((await readFile(docxFile!)).subarray(0,2).toString()).toBe('PK');
+  if(process.env.CI){
+    const xml=execFileSync('unzip',['-p',docxFile!,'word/document.xml'],{encoding:'utf8'});
+    for(const value of ['00262','4,80,000','Four Lakh Eighty Thousand','TEST Candidate','HR Manager','w:numPr','w:drawing'])expect(xml).toContain(value);
+    expect(xml).not.toContain('{{');expect(xml).not.toContain('__RAPIDCREW_');
+  }
 });
