@@ -1,4 +1,4 @@
-import { defaultCompany } from './defaults';
+import { defaultCompany, defaultOfferLetterBody } from './defaults';
 import type { CompanyData, DocumentData, HistoryData, TemplateData } from './types';
 
 export function migrateCompanyRecord(company: CompanyData): CompanyData {
@@ -84,6 +84,18 @@ export function migrateRapidcrewDefaultsV5(company: CompanyData): CompanyData {
     stampEnabled: company.stampEnabled ?? true,
     signatureAlignment: company.signatureAlignment==='center'?'center':'left',
     stampAlignment: company.stampAlignment==='center'?'center':'left',
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+
+export function migrateOfferTemplateV6(template: TemplateData): TemplateData {
+  const migrated = migrateTemplateRecord(template);
+  if (migrated.type !== 'offer-letter' || !migrated.isDefault) return migrated;
+  return {
+    ...migrated,
+    name: 'Rapidcrew Offer Letter',
+    bodyHtml: defaultOfferLetterBody,
     updatedAt: new Date().toISOString(),
   };
 }
