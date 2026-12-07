@@ -17,7 +17,7 @@ export function DocumentLetterhead({ company, offer=false }: { company?: Company
           src={LETTERHEAD.markSrc}
           alt=""
           className="letterhead-watermark-page"
-          style={{ top: `${148.5 + index * 297}mm`, width: `${LETTERHEAD.watermarkWidthPercent}%`, opacity: offer?.14:LETTERHEAD.watermarkOpacity }}
+          style={{ top: `${148.5 + index * 297}mm`, width: `${LETTERHEAD.watermarkWidthPercent}%`, opacity: offer ? 0.14 : LETTERHEAD.watermarkOpacity }}
         />
       ))}
     </div>
