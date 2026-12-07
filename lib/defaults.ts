@@ -60,7 +60,7 @@ const templateNames: Record<DocumentType, string> = {
 export function defaultTemplates(): TemplateData[] {
   const now = new Date().toISOString();
   return (Object.keys(bodies) as DocumentType[]).map((type) => ({
-    id: `default-${type}`,
+    id: type==='offer-letter'?'default-offer-letter-v7':`default-${type}`,
     type,
     name: templateNames[type],
     bodyHtml: bodies[type],
