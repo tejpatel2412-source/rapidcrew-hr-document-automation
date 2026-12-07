@@ -10,6 +10,7 @@ import {
   HorizontalPositionAlign,
   HorizontalPositionRelativeFrom,
   ImageRun,
+  LevelFormat,
   Packer,
   Paragraph,
   Table,
@@ -25,8 +26,10 @@ import type { CompanyData, DocumentData, EmployeeData, TemplateData } from './ty
 import { placeholderMap, renderPlaceholders, safeFilename } from './utils';
 import { buildSalarySlipView, type SalarySlipPairRow } from './salary-slip';
 import { buildAuthorizationView } from './authorization';
-import { LETTERHEAD, LETTERHEAD_MARK_DATA_URL, LETTERHEAD_WATERMARK_DATA_URL, documentLogoDataUrl } from './letterhead';
+import { LETTERHEAD, OFFER_WORDMARK_DATA_URL, LETTERHEAD_MARK_DATA_URL, LETTERHEAD_WATERMARK_DATA_URL, documentLogoDataUrl } from './letterhead';
 import { getLetterheadDetails } from './letterhead-details';
+import { resolveOfferLetter } from './offer-letter';
+import { validateForExport } from './validation';
 import { docxLetterLayout, pdfLetterLayout } from './document-layout';
 
 function preserveRepeatedSpaces(text:string){
@@ -107,8 +110,15 @@ async function normalizeExportImage(dataUrl?:string){
   return {dataUrl:normalized,data:dataUrlBytes(normalized)!,type,width:image.naturalWidth||image.width||1,height:image.naturalHeight||image.height||1};
 }
 async function makeDocxImageRun(dataUrl:string|undefined,maxWidth:number,maxHeight:number){const image=await normalizeExportImage(dataUrl);if(!image)return undefined;const scale=Math.min(maxWidth/image.width,maxHeight/image.height);return new ImageRun({data:image.data,type:image.type,transformation:{width:Math.max(1,Math.round(image.width*scale)),height:Math.max(1,Math.round(image.height*scale))}});}
-async function makeDocxWatermarkRun(){
-  const image=await normalizeExportImage(LETTERHEAD_WATERMARK_DATA_URL); if(!image)return undefined;
+async function makeDocxWatermarkRun(offer=false){
+  let watermark=LETTERHEAD_WATERMARK_DATA_URL;
+  if(offer){
+    const source=await loadBrowserImage(LETTERHEAD_MARK_DATA_URL);
+    const canvas=document.createElement('canvas');canvas.width=source.naturalWidth;canvas.height=source.naturalHeight;
+    const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Unable to prepare offer watermark');
+    ctx.globalAlpha=.14;ctx.drawImage(source,0,0);watermark=canvas.toDataURL('image/png');
+  }
+  const image=await normalizeExportImage(watermark); if(!image)return undefined;
   const width=Math.round(794*(LETTERHEAD.watermarkWidthPercent/100));
   const height=Math.round(width*(image.height/image.width));
   return new ImageRun({
@@ -167,19 +177,19 @@ const styles=StyleSheet.create({
   authSignature:{ maxWidth:82,maxHeight:36,objectFit:'contain' }, authStamp:{ maxWidth:68,maxHeight:68,objectFit:'contain',marginTop:3 },
 });
 
-function PdfLetterhead({company}:{company:CompanyData}){
+function PdfLetterhead({company,offer=false}:{company:CompanyData;offer?:boolean}){
   const details=getLetterheadDetails(company);
-  const topLogo=documentLogoDataUrl(company);
+  const topLogo=offer?OFFER_WORDMARK_DATA_URL:documentLogoDataUrl(company);
   return <>
-    <Image fixed src={topLogo} style={styles.letterheadLogo}/>
-    <Image fixed src={LETTERHEAD_MARK_DATA_URL} style={styles.letterheadWatermark}/>
-    <View fixed style={styles.letterheadFooter}>
+    <Image fixed src={topLogo} style={[styles.letterheadLogo,offer?{top:34,left:54,width:164,height:42}:{}]}/>
+    <Image fixed src={LETTERHEAD_MARK_DATA_URL} style={[styles.letterheadWatermark,offer?{opacity:0.14}:{}]}/>
+    <View fixed style={[styles.letterheadFooter,offer?{fontSize:8.5}:{}]}>
       <View style={styles.letterheadFooterRow}>
         <Text style={styles.footerLeft}>{details.website}</Text>
         <Text style={styles.footerCenter}>{details.legalName}</Text>
         <Text style={styles.footerRight}>{details.phone}</Text>
       </View>
-      <Text style={styles.footerAddress}>{details.address}</Text>
+      <Text style={[styles.footerAddress,offer?{fontSize:9}:{}]}>{details.address}</Text>
     </View>
   </>;
 }
@@ -244,11 +254,28 @@ function PdfLetter({company,employee,doc,template}:{company:CompanyData;employee
   </Page>;
 }
 
+function PdfOffer({company,employee,doc,template}:{company:CompanyData;employee:EmployeeData;doc:DocumentData;template:TemplateData}){
+  const m=resolveOfferLetter(company,employee,doc,template);
+  return <Page size="A4" wrap style={{paddingTop:88,paddingBottom:68,paddingHorizontal:54,fontSize:10.5,fontFamily:'Helvetica',lineHeight:1.35,color:'#111'}}>
+    <PdfLetterhead company={company} offer/>
+    {m.blocks.map((b,i)=>{
+      if(b.kind==='header')return <View key={i} style={{flexDirection:'row',justifyContent:'space-between',marginBottom:10}}><Text style={{fontWeight:700}}>ID- {m.employeeId}</Text><Text style={{fontWeight:700}}>Date:- {m.offerDate}</Text></View>;
+      if(b.kind==='signature')return <View key={i} wrap={false} style={{flexDirection:'row',alignItems:'center',marginBottom:4,gap:10}}>{m.signature&&<Image src={m.signature} style={{width:102,height:37,objectFit:'contain'}}/>}{m.stamp&&<Image src={m.stamp} style={{width:54,height:54,objectFit:'contain'}}/>}</View>;
+      if(b.kind==='spacer')return <View key={i} style={{height:14.2}}/>;
+      return <View key={i} wrap={false} style={{marginBottom:b.listGroup!==undefined?1:5,flexDirection:'row',paddingLeft:b.listGroup!==undefined?8:0}}>
+        {b.listGroup!==undefined&&<Text style={{width:15}}>{b.bullet?'•':b.listIndex+'.'}</Text>}
+        <Text style={{flex:1,textAlign:b.align,fontSize:b.kind==='heading'?11:10.5}}>{b.runs.map((r,j)=><Text key={j} style={{fontWeight:r.bold||b.kind==='heading'?700:400,fontStyle:r.italic?'italic':'normal',textDecoration:r.underline?'underline':'none'}}>{r.text}</Text>)}</Text>
+      </View>;
+    })}
+  </Page>;
+}
+
 function PdfDoc(props:{company:CompanyData;employee:EmployeeData;doc:DocumentData;template:TemplateData}){
-  return <Document>{props.doc.type==='salary-slip'?<PdfSalary company={props.company} employee={props.employee} doc={props.doc}/>:<PdfLetter {...props}/>}</Document>;
+  return <Document>{props.doc.type==='salary-slip'?<PdfSalary company={props.company} employee={props.employee} doc={props.doc}/>:props.doc.type==='offer-letter'?<PdfOffer {...props}/>:<PdfLetter {...props}/>}</Document>;
 }
 
 export async function downloadPdf(company:CompanyData,employee:EmployeeData,doc:DocumentData,template:TemplateData){
+  if(doc.type==='offer-letter'){const errors=validateForExport(company,employee,doc,template);if(errors.length)throw new Error(errors.join('; '));}
   const [logo,signature,stamp]=await Promise.all([normalizeExportImage(company.logoDataUrl),normalizeExportImage(company.signatureDataUrl),normalizeExportImage(company.stampDataUrl)]);
   const exportCompany={...company,logoDataUrl:logo?.dataUrl,signatureDataUrl:signature?.dataUrl,stampDataUrl:stamp?.dataUrl};
   const blob=await pdf(<PdfDoc company={exportCompany} employee={employee} doc={doc} template={template}/>).toBlob();
@@ -269,20 +296,20 @@ function employeeDocxRow(row:SalarySlipPairRow){
 }
 function docxAlignment(value:CompanyData['stampAlignment']){ return value==='left'?AlignmentType.LEFT:value==='center'?AlignmentType.CENTER:AlignmentType.RIGHT; }
 
-async function buildDocxLetterhead(company:CompanyData){
+async function buildDocxLetterhead(company:CompanyData,offer=false){
   const details=getLetterheadDetails(company);
-  const logo=await makeDocxImageRun(documentLogoDataUrl(company),145,44);
-  const watermark=await makeDocxWatermarkRun();
+  const logo=await makeDocxImageRun(offer?OFFER_WORDMARK_DATA_URL:documentLogoDataUrl(company),offer?220:145,offer?56:44);
+  const watermark=await makeDocxWatermarkRun(offer);
   const headerChildren:Paragraph[]=[new Paragraph({alignment:AlignmentType.LEFT,children:logo?[logo]:[]})];
   if(watermark) headerChildren.push(new Paragraph({children:[watermark]}));
   const header=new Header({children:headerChildren});
   const footer=new Footer({children:[
     new Table({width:{size:100,type:WidthType.PERCENTAGE},borders:noTableBorders,rows:[new TableRow({children:[
-      new TableCell({width:{size:30,type:WidthType.PERCENTAGE},children:[new Paragraph({alignment:AlignmentType.LEFT,children:[new TextRun({text:details.website,bold:true,size:17,color:LETTERHEAD.brandColor.replace('#',''),underline:{type:UnderlineType.SINGLE}})]})]}),
-      new TableCell({width:{size:45,type:WidthType.PERCENTAGE},children:[new Paragraph({alignment:AlignmentType.CENTER,children:[new TextRun({text:details.legalName,bold:true,size:17,color:'30343A'})]})]}),
-      new TableCell({width:{size:25,type:WidthType.PERCENTAGE},children:[new Paragraph({alignment:AlignmentType.RIGHT,children:[new TextRun({text:details.phone,bold:true,size:17,color:'30343A'})]})]}),
+      new TableCell({width:{size:30,type:WidthType.PERCENTAGE},children:[new Paragraph({alignment:AlignmentType.LEFT,children:[new TextRun({text:details.website,bold:true,size:offer?18:17,color:LETTERHEAD.brandColor.replace('#',''),underline:{type:UnderlineType.SINGLE}})]})]}),
+      new TableCell({width:{size:45,type:WidthType.PERCENTAGE},children:[new Paragraph({alignment:AlignmentType.CENTER,children:[new TextRun({text:details.legalName,bold:true,size:offer?18:17,color:'30343A'})]})]}),
+      new TableCell({width:{size:25,type:WidthType.PERCENTAGE},children:[new Paragraph({alignment:AlignmentType.RIGHT,children:[new TextRun({text:details.phone,bold:true,size:offer?18:17,color:'30343A'})]})]}),
     ]})]}),
-    new Paragraph({alignment:AlignmentType.CENTER,spacing:{before:70},children:[new TextRun({text:details.address,bold:true,size:17,color:'30343A'})]}),
+    new Paragraph({alignment:AlignmentType.CENTER,spacing:{before:70},children:[new TextRun({text:details.address,bold:true,size:offer?18:17,color:'30343A'})]}),
   ]});
   return {header,footer};
 }
@@ -300,9 +327,36 @@ async function appendDocxAuthorization(children:(Paragraph|Table)[],company:Comp
   if(!compact||view.showSignature)await addStamp(false);
 }
 
+async function appendOfferDocx(children:(Paragraph|Table)[],company:CompanyData,employee:EmployeeData,doc:DocumentData,template:TemplateData){
+  const m=resolveOfferLetter(company,employee,doc,template);
+  const groups=new Set<number>();
+  for(const b of m.blocks){
+    if(b.kind==='header'){
+      children.push(new Table({width:{size:100,type:WidthType.PERCENTAGE},borders:noTableBorders,rows:[new TableRow({children:[
+        new TableCell({width:{size:50,type:WidthType.PERCENTAGE},children:[new Paragraph({children:[new TextRun({text:'ID- '+m.employeeId,bold:true,size:21})]})]}),
+        new TableCell({width:{size:50,type:WidthType.PERCENTAGE},children:[new Paragraph({alignment:AlignmentType.RIGHT,children:[new TextRun({text:'Date:- '+m.offerDate,bold:true,size:21})]})]})
+      ]})]}));continue;
+    }
+    if(b.kind==='signature'){
+      const images=await Promise.all([makeDocxImageRun(m.signature,136,49),makeDocxImageRun(m.stamp,72,72)]);
+      const runs=images.filter((x):x is ImageRun=>!!x);
+      if(runs.length)children.push(new Paragraph({children:runs,spacing:{after:80},keepNext:true}));
+      continue;
+    }
+    if(b.kind==='spacer'){children.push(new Paragraph({children:[new TextRun({text:' ',size:21})],spacing:{line:324,after:0}}));continue;}
+    if(b.listGroup!==undefined&&!b.bullet)groups.add(b.listGroup);
+    const runs=b.runs.flatMap(r=>r.text.split('\n').map((line,j)=>new TextRun({text:line,break:j?1:undefined,font:'Arial',size:b.kind==='heading'?22:21,bold:!!r.bold||b.kind==='heading',italics:!!r.italic,underline:r.underline?{type:UnderlineType.SINGLE}:undefined})));
+    children.push(new Paragraph({alignment:b.align==='center'?AlignmentType.CENTER:b.align==='right'?AlignmentType.RIGHT:b.align==='justify'?AlignmentType.JUSTIFIED:AlignmentType.LEFT,children:runs,spacing:{line:324,after:b.listGroup!==undefined?20:100},keepLines:true,numbering:b.listGroup!==undefined&&!b.bullet?{reference:'offer-list-'+b.listGroup,level:0}:undefined,bullet:b.bullet?{level:0}:undefined}));
+  }
+  return Array.from(groups).map(group=>({reference:'offer-list-'+group,levels:[{level:0,format:LevelFormat.DECIMAL,text:'%1.',alignment:AlignmentType.LEFT,style:{paragraph:{indent:{left:360,hanging:240}}}}]}));
+}
+
 export async function downloadDocx(company:CompanyData,employee:EmployeeData,doc:DocumentData,template:TemplateData){
+  if(doc.type==='offer-letter'){const errors=validateForExport(company,employee,doc,template);if(errors.length)throw new Error(errors.join('; '));}
   const values=placeholderMap(company,employee,doc); const rendered=renderPlaceholders(doc.customBodyHtml||template.bodyHtml,values); const blocks=htmlBlocks(rendered); const letterLayout=docxLetterLayout(rendered); const children:(Paragraph|Table)[]=[];
-  if(doc.type==='salary-slip'){
+  const offer=doc.type==='offer-letter';
+  const offerNumbering=offer?await appendOfferDocx(children,company,employee,doc,template):[];
+  if(offer){/* canonical offer blocks already appended */}else if(doc.type==='salary-slip'){
     const view=buildSalarySlipView(company,employee,doc); const rowCount=Math.max(view.earnings.length,view.deductions.length,1);
     children.push(new Paragraph({alignment:AlignmentType.CENTER,children:[new TextRun({text:view.companyName,bold:true,size:26})]}));
     children.push(new Paragraph({alignment:AlignmentType.CENTER,children:[new TextRun({text:view.title,bold:true,size:20})],spacing:{after:110}}));
@@ -337,9 +391,9 @@ export async function downloadDocx(company:CompanyData,employee:EmployeeData,doc
     });
     await appendDocxAuthorization(children,company,doc,true);
   }
-  const {header,footer}=await buildDocxLetterhead(company);
-  const out=new DocxDocument({sections:[{
-    properties:{page:{size:{width:11906,height:16838},margin:{top:1120,bottom:960,left:950,right:950,header:300,footer:300}}},
+  const {header,footer}=await buildDocxLetterhead(company,offer);
+  const out=new DocxDocument({numbering:offer?{config:offerNumbering}:undefined,sections:[{
+    properties:{page:{size:{width:11906,height:16838},margin:offer?{top:1760,bottom:1360,left:1077,right:1077,header:680,footer:360}:{top:1120,bottom:960,left:950,right:950,header:300,footer:300}}},
     headers:{default:header},
     footers:{default:footer},
     children,
