@@ -1,4 +1,4 @@
-import { defaultCompany, defaultOfferLetterBody } from './defaults';
+import { defaultCompany } from './defaults';
 import type { CompanyData, DocumentData, HistoryData, TemplateData } from './types';
 
 export function migrateCompanyRecord(company: CompanyData): CompanyData {
@@ -90,12 +90,6 @@ export function migrateRapidcrewDefaultsV5(company: CompanyData): CompanyData {
 
 
 export function migrateOfferTemplateV6(template: TemplateData): TemplateData {
-  const migrated = migrateTemplateRecord(template);
-  if (migrated.type !== 'offer-letter' || !migrated.isDefault) return migrated;
-  return {
-    ...migrated,
-    name: 'Rapidcrew Offer Letter',
-    bodyHtml: defaultOfferLetterBody,
-    updatedAt: new Date().toISOString(),
-  };
+  // Keep existing wording; ensureDefaults installs the new approved offer as a separate template.
+  return migrateTemplateRecord(template);
 }
