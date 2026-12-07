@@ -35,7 +35,7 @@ describe('Rapidcrew defaults', () => {
     expect(templates.find(t=>t.type==='offer-letter')?.bodyHtml).toContain('Subject: Offer Letter for the post of {{designation}}');
     expect(templates.find(t=>t.type==='offer-letter')?.bodyHtml).toContain('All Educational certificates');
     expect(templates.find(t=>t.type==='offer-letter')?.bodyHtml).toContain('Acceptance of Offer');
-    expect(templates.find(t=>t.type==='offer-letter')?.bodyHtml).toContain('{{signatory_designation}}');
+    expect(templates.find(t=>t.type==='offer-letter')?.bodyHtml).toContain('Candidate Name:');
     expect(templates.find(t=>t.type==='internship-offer-letter')?.name).toBe('Rapidcrew Internship Offer Letter');
     expect(templates.find(t=>t.type==='internship-offer-letter')?.bodyHtml).toContain('{{internship_start_date}}');
     expect(templates.find(t=>t.type==='internship-offer-letter')?.bodyHtml).toContain('{{stipend_line}}');
