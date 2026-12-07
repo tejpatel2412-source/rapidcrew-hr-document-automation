@@ -51,6 +51,14 @@ export async function ensureDefaults() {
     await db.templates.bulkPut(defaults);
     return;
   }
+  await db.transaction('rw',db.templates,async()=>{
+    const approved=defaults.find(t=>t.type==='offer-letter')!;
+    if(!await db.templates.get(approved.id)){
+      const previous=await db.templates.where('type').equals('offer-letter').toArray();
+      await db.templates.bulkPut(previous.filter(t=>t.isDefault).map(t=>({...t,isDefault:false})));
+      await db.templates.put(approved);
+    }
+  });
   const existing = await db.templates.toArray();
   const existingTypes = new Set(existing.map(template => template.type));
   const missing = defaults.filter(template => !existingTypes.has(template.type));

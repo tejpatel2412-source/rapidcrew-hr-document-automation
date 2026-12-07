@@ -1,3 +1,4 @@
+import { annualCtc, offerJoiningDate, OFFER_HEADER, OFFER_SIGNATURE } from './offer-values';
 import type { Alignment, CompanyData, DocumentData, EmployeeData, SalaryComponents } from './types';
 
 export const uid = () => typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -63,15 +64,18 @@ export function placeholderMap(company: CompanyData | undefined, employee: Emplo
   const ctc=offerValue(doc.offerCtc,employee?.ctc);
   const employmentType=offerValue(doc.offerEmploymentType,employee?.employmentType).trim();
   const reportingManager=employee?.reportingManager?.trim() || '';
+  const offer=doc.type==='offer-letter';
+  const annual=offer?annualCtc(ctc):undefined;
   return {
     employee_name: employeeName,
-    employee_id: employee?.employeeId || '',
+    employee_id: offer?offerValue(doc.offerEmployeeCode,employee?.employeeId):employee?.employeeId || '',
     employee_address: employee?.address || '',
     designation,
     department,
-    company_name: company?.companyName || '',
+    company_name: (offer?company?.legalCompanyName?.trim()||company?.companyName:company?.companyName) || '',
     company_address: [company?.address, company?.city, company?.state, company?.country, company?.pin].filter(Boolean).join(', '),
-    joining_date: fmt(joiningDate),
+    joining_date: offer?offerJoiningDate(joiningDate):fmt(joiningDate),
+    ...(offer?{offer_date:formatDate(doc.documentDate,'DD/MM/YYYY'),offer_header:OFFER_HEADER,annual_ctc:annual?.formatted??'{{annual_ctc}}',ctc_in_words:annual?.words??'{{ctc_in_words}}',annual_ctc_in_words:annual?.words??'{{annual_ctc_in_words}}',salary_in_words:annual?.words??'{{salary_in_words}}',hr_signature:OFFER_SIGNATURE,hr_name:company?.signatoryName?.trim()||'{{hr_name}}',hr_designation:company?.signatoryDesignation?.trim()||'{{hr_designation}}'}:{}),
     last_working_date: fmt(doc.lastWorkingDate || employee?.lastWorkingDate),
     document_date: fmt(doc.documentDate),
     relieving_date: fmt(doc.relievingDate || doc.documentDate),
@@ -85,7 +89,7 @@ export function placeholderMap(company: CompanyData | undefined, employee: Emplo
     reference_number: reference,
     custom_remarks: doc.customRemarks || '',
     salary: employee?.basicSalary || '',
-    ctc,
+    ctc: offer?(annual?.formatted??'{{ctc}}'):ctc,
     work_location: workLocation,
     employment_type: employmentType,
     reporting_manager: reportingManager,

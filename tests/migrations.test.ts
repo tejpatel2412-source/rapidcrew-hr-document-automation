@@ -63,12 +63,11 @@ describe('browser data migration', () => {
     expect(migrated.includeStampByDefault).toBe(true);
   });
 
-  it('upgrades only the default Offer Letter to the new Rapidcrew structure', () => {
+  it('preserves legacy offer wording while installing a separate approved default', () => {
     const offer = { id: 'default-offer-letter', type: 'offer-letter', name: 'Old Offer', bodyHtml: '<p>Old wording</p>', isDefault: true, createdAt: '', updatedAt: '' } as TemplateData;
     const migrated = migrateOfferTemplateV6(offer);
-    expect(migrated.name).toBe('Rapidcrew Offer Letter');
-    expect(migrated.bodyHtml).toContain('Acceptance of Offer');
-    expect(migrated.bodyHtml).toContain('All Educational certificates');
+    expect(migrated.name).toBe('Old Offer');
+    expect(migrated.bodyHtml).toBe('<p>Old wording</p>');
 
     const custom = { ...offer, id: 'custom-offer', name: 'Keep Custom', bodyHtml: '<p>Keep custom wording</p>', isDefault: false } as TemplateData;
     expect(migrateOfferTemplateV6(custom).bodyHtml).toBe('<p>Keep custom wording</p>');

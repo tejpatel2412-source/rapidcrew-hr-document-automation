@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-const PASSWORD = 'Buzzinga@0';
+const PASSWORD = process.env.RAPIDCREW_ACCESS_PASSWORD || 'rapidcrew-test-only';
 
 test('unauthenticated root redirects to access screen', async ({ page }) => {
   await page.goto('/');

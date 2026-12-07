@@ -6,7 +6,7 @@ export default defineConfig({
     command: 'npm run dev',
     url: 'http://127.0.0.1:3000',
     reuseExistingServer: true,
-    env: { ...process.env, RAPIDCREW_ACCESS_PASSWORD: process.env.RAPIDCREW_ACCESS_PASSWORD || 'Buzzinga@0' }
+    env: { ...process.env, RAPIDCREW_ACCESS_PASSWORD: process.env.RAPIDCREW_ACCESS_PASSWORD || 'rapidcrew-test-only' }
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }]
 });

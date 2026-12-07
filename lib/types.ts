@@ -24,6 +24,7 @@ export interface CompanyData {
   signatoryName: string;
   signatoryDesignation: string;
   signatureDataUrl?: string;
+  offerSignatureEnabled?: boolean;
   signatureWidth: number;
   signatureAlignment: Alignment;
   stampDataUrl?: string;
@@ -116,6 +117,7 @@ export interface DocumentData {
   lastWorkingDate?: string;
   offerValidUntil?: string;
   offerEmployeeName?: string;
+  offerEmployeeCode?: string;
   offerDesignation?: string;
   offerDepartment?: string;
   offerJoiningDate?: string;
@@ -148,6 +150,7 @@ export interface HistoryData {
   createdAt: string;
   templateName: string;
   document: DocumentData;
+  offerSnapshot?: { company: CompanyData; employee: EmployeeData; template: TemplateData };
 }
 
 export interface BackupData {

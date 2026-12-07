@@ -314,3 +314,28 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   html { scroll-behavior: auto; }
   .crm-route-transition { animation: none !important; }
 }
+
+
+/* Offer Letter only: readable A4, with normal overflow rather than clipped body text. */
+.letterhead-page.offer-letter-page { width:210mm; height:auto; min-height:297mm; max-height:none; aspect-ratio:auto; padding:31mm 19mm 0; overflow:visible; display:flex; flex-direction:column; font:10.5pt/1.35 Arial,Helvetica,sans-serif; }
+.offer-letter-page .letterhead-top { left:19mm; top:12mm; width:58mm; height:15mm; }
+.offer-letter-page .letterhead-top img { width:58mm; max-height:15mm; height:auto; }
+.offer-content { flex:1 0 auto; }
+.offer-content p { margin:0 0 5pt; line-height:1.35; white-space:pre-wrap; overflow-wrap:anywhere; }
+.offer-content .offer-meta { display:flex; justify-content:space-between; gap:12px; margin:0 0 10pt; }
+.offer-content .offer-heading { font-size:11pt; font-weight:700; }
+.offer-content ol,.offer-content ul { margin:0 0 5pt; padding-left:6mm; }
+.offer-content ol { list-style:decimal; }
+.offer-content ul { list-style:disc; }
+.offer-content li { margin:0 0 1pt; white-space:pre-wrap; }
+.offer-signature-row { display:flex; align-items:center; gap:10pt; margin:0 0 4pt; break-inside:avoid; }
+.offer-signature-row img { display:block; width:36mm; height:13mm; object-fit:contain; object-position:left center; }
+.offer-signature-row img.offer-stamp { width:19mm; height:19mm; }
+.offer-spacer { height:14.2pt; }
+.offer-letter-page .letterhead-footer { position:relative; left:auto; right:auto; bottom:auto; margin:10mm -9mm 7mm; font-size:9pt; }
+.offer-letter-page .letterhead-footer-row { white-space:normal; font-size:8.5pt; grid-template-columns:1fr 1.45fr .85fr; gap:4px; }
+.offer-letter-page .letterhead-address { white-space:normal; font-size:9pt; }
+@media print {
+ .letterhead-page.offer-letter-page { height:auto!important; min-height:297mm!important; max-height:none!important; padding:31mm 19mm 0!important; overflow:visible!important; aspect-ratio:auto!important; }
+ .offer-content p,.offer-content li { orphans:2; widows:2; }
+}
