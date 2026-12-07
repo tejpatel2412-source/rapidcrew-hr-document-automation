@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 
-const PASSWORD='Buzzinga@0';
+const PASSWORD=process.env.RAPIDCREW_ACCESS_PASSWORD || 'rapidcrew-test-only';
 const stampPath=path.join(process.cwd(),'tests','fixtures','stamp.png');
 
 async function unlock(page:Page){
@@ -20,7 +20,7 @@ async function seedCompanyAndEmployee(page:Page){
   await page.getByLabel('Authorized Signatory Designation').fill('Authorized Signatory');
   await page.getByLabel('Upload Official Company Stamp').setInputFiles(stampPath);
   // Synthetic image only, not an actual authorized signature.
-  await page.getByLabel('Upload Authorized Signature').setInputFiles({name:'test-signature.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==','base64')});
+  await page.getByLabel('Upload Authorized Signature').setInputFiles({name:'test-signature.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAADAAAAAQCAYAAABQrvyxAAAANElEQVR4nGNgGAWjYBSMgoEEjKjcE/8HxhmkAgu4u5kG0hnUAKMeGGgw5D0wCkbBKBjiAAARTwIKCmenqQAAAABJRU5ErkJggg==','base64')});
   await page.getByRole('button',{name:'Save Company'}).click();
 
   await page.goto('/employees');
