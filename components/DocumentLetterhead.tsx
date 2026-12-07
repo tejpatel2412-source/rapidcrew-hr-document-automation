@@ -4,20 +4,20 @@ import type { CompanyData } from '@/lib/types';
 import { LETTERHEAD, documentLogoDataUrl } from '@/lib/letterhead';
 import { getLetterheadDetails } from '@/lib/letterhead-details';
 
-export function DocumentLetterhead({ company }: { company?: CompanyData }) {
+export function DocumentLetterhead({ company, offer=false }: { company?: CompanyData; offer?:boolean }) {
   const details = getLetterheadDetails(company);
   return <>
     <div className="letterhead-top" aria-hidden="true">
       <img src={documentLogoDataUrl(company)} alt="" />
     </div>
     <div className="letterhead-watermarks" aria-hidden="true">
-      {Array.from({ length: LETTERHEAD.watermarkPreviewPages }, (_, index) => (
+      {Array.from({ length: offer?1:LETTERHEAD.watermarkPreviewPages }, (_, index) => (
         <img
           key={index}
           src={LETTERHEAD.markSrc}
           alt=""
           className="letterhead-watermark-page"
-          style={{ top: `${148.5 + index * 297}mm`, width: `${LETTERHEAD.watermarkWidthPercent}%`, opacity: LETTERHEAD.watermarkOpacity }}
+          style={{ top: `${148.5 + index * 297}mm`, width: `${LETTERHEAD.watermarkWidthPercent}%`, opacity: offer?.14:LETTERHEAD.watermarkOpacity }}
         />
       ))}
     </div>
