@@ -47,6 +47,6 @@ describe('export validation',()=>{
    const offerTemplate:TemplateData={...template,id:'offer',type:'offer-letter',bodyHtml:'<p>{{employee_name}} - {{designation}}</p>'};
    const offerDoc:DocumentData={...doc,type:'offer-letter',templateId:'offer',offerEmployeeName:'Edited Candidate',offerDesignation:'Edited Role'};
    const employeeMissingCore={...employee,fullName:'',designation:''};
-   expect(validateForExport(defaultCompany,employeeMissingCore,offerDoc,offerTemplate)).toEqual([]);
+   expect(validateForExport({...defaultCompany,offerSignatureEnabled:false,stampEnabled:false},employeeMissingCore,offerDoc,offerTemplate)).toEqual([]);
  });
 });
