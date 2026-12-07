@@ -7,6 +7,7 @@ import { buildAuthorizationView } from '@/lib/authorization';
 import { DocumentAuthorizationBlock } from './DocumentAuthorizationBlock';
 import { DocumentLetterhead } from './DocumentLetterhead';
 import { documentDensityFromHtml } from '@/lib/document-layout';
+import { resolveOfferLetter } from '@/lib/offer-letter';
 
 export default function DocumentPreview({company,employee,doc,template}:{company?:CompanyData;employee?:EmployeeData;doc:DocumentData;template?:TemplateData}){
   const values=placeholderMap(company,employee,doc);
@@ -15,6 +16,19 @@ export default function DocumentPreview({company,employee,doc,template}:{company
     return <div className="a4-wrap"><article id="official-document" className="a4-page letterhead-page salary-slip-page" style={{fontFamily:company?.fontFamily || 'Arial'}}>
       <DocumentLetterhead company={company}/>
       <div className="letterhead-content"><SalaryPreview company={company} employee={employee} doc={doc}/></div>
+    </article></div>;
+  }
+  if(doc.type==='offer-letter'){
+    const model=resolveOfferLetter(company,employee,doc,template);
+    return <div className="a4-wrap"><article id="official-document" className="a4-page letterhead-page document-body offer-letter-page" style={{fontFamily:'Arial'}}>
+      <DocumentLetterhead company={company} offer/>
+      <div className="letterhead-content">
+        {model.unsignedDraft&&<p className="offer-draft">UNSIGNED DRAFT — NOT FOR ISSUE</p>}
+        {model.header&&<div className="offer-meta"><strong>ID- {model.values.employee_id}</strong><strong>Date:- {model.values.offer_date}</strong></div>}
+        <div dangerouslySetInnerHTML={{__html:sanitizeHtml(model.before)}}/>
+        <DocumentAuthorizationBlock company={company} doc={doc} compact/>
+        <div dangerouslySetInnerHTML={{__html:sanitizeHtml(model.after)}}/>
+      </div>
     </article></div>;
   }
   const density=documentDensityFromHtml(body);

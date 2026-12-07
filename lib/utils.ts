@@ -1,4 +1,5 @@
 import type { Alignment, CompanyData, DocumentData, EmployeeData, SalaryComponents } from './types';
+import { resolveAnnualCtc, offerJoiningDate, offerDate } from './offer-money';
 
 export const uid = () => typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 export const today = () => new Date().toISOString().slice(0, 10);
@@ -61,6 +62,7 @@ export function placeholderMap(company: CompanyData | undefined, employee: Emplo
   const joiningDate=offerValue(doc.offerJoiningDate,employee?.joiningDate);
   const workLocation=offerValue(doc.offerWorkLocation,employee?.workLocation);
   const ctc=offerValue(doc.offerCtc,employee?.ctc);
+  const annual=doc.type==='offer-letter'?resolveAnnualCtc(ctc):undefined;
   const employmentType=offerValue(doc.offerEmploymentType,employee?.employmentType).trim();
   const reportingManager=employee?.reportingManager?.trim() || '';
   return {
@@ -69,9 +71,10 @@ export function placeholderMap(company: CompanyData | undefined, employee: Emplo
     employee_address: employee?.address || '',
     designation,
     department,
-    company_name: company?.companyName || '',
+    company_name: (doc.type==='offer-letter'?company?.legalCompanyName||company?.companyName:company?.companyName) || '',
     company_address: [company?.address, company?.city, company?.state, company?.country, company?.pin].filter(Boolean).join(', '),
-    joining_date: fmt(joiningDate),
+    joining_date: doc.type==='offer-letter'?offerJoiningDate(joiningDate):fmt(joiningDate),
+    offer_date: offerDate(doc.documentDate),
     last_working_date: fmt(doc.lastWorkingDate || employee?.lastWorkingDate),
     document_date: fmt(doc.documentDate),
     relieving_date: fmt(doc.relievingDate || doc.documentDate),
@@ -85,7 +88,13 @@ export function placeholderMap(company: CompanyData | undefined, employee: Emplo
     reference_number: reference,
     custom_remarks: doc.customRemarks || '',
     salary: employee?.basicSalary || '',
-    ctc,
+    ctc: doc.type==='offer-letter'?(annual?.formatted||''):ctc,
+    annual_ctc: annual?.formatted||'',
+    ctc_in_words: annual?.words||'',
+    annual_ctc_in_words: annual?.words||'',
+    salary_in_words: annual?.words||'',
+    hr_name: company?.signatoryName||'',
+    hr_designation: company?.signatoryDesignation||'',
     work_location: workLocation,
     employment_type: employmentType,
     reporting_manager: reportingManager,

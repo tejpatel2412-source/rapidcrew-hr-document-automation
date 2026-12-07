@@ -12,11 +12,13 @@ export function DocumentAuthorizationBlock({ company, doc, compact = false }: { 
   const view = buildAuthorizationView(company, doc);
   const blockAlign = cssAlign(view.stampAlignment);
   const signatureAlign = cssAlign(view.signatureAlignment);
+  const offer=doc.type==='offer-letter';
 
   return <div className={`keep-together authorization-block ${compact ? 'authorization-block-compact' : ''}`} style={{ textAlign: blockAlign }}>
-    <div className="authorization-for">For {view.companyName}</div>
+    {!offer&&<div className="authorization-for">For {view.companyName}</div>}
     {view.showSignature && <div style={{ textAlign: signatureAlign }}><img src={view.signatureDataUrl} alt="Authorized signature" className="authorization-signature" style={{ width: view.signatureWidth }} /></div>}
     {compact && !view.showSignature && view.showStamp && <img src={view.stampDataUrl} alt="Official company stamp" className="authorization-stamp" style={{ width: view.stampWidth }} />}
+    {offer&&<div className="authorization-for">{view.companyName}</div>}
     <div className="authorization-name">{view.signatoryName}</div>
     {view.signatoryDesignation && <div className="authorization-designation">{view.signatoryDesignation}</div>}
     {(!compact || view.showSignature) && view.showStamp && <img src={view.stampDataUrl} alt="Official company stamp" className="authorization-stamp" style={{ width: view.stampWidth }} />}

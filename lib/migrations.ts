@@ -1,4 +1,4 @@
-import { defaultCompany, defaultOfferLetterBody } from './defaults';
+import { defaultCompany, legacyOfferLetterBodyV6 } from './defaults';
 import type { CompanyData, DocumentData, HistoryData, TemplateData } from './types';
 
 export function migrateCompanyRecord(company: CompanyData): CompanyData {
@@ -95,7 +95,7 @@ export function migrateOfferTemplateV6(template: TemplateData): TemplateData {
   return {
     ...migrated,
     name: 'Rapidcrew Offer Letter',
-    bodyHtml: defaultOfferLetterBody,
+    bodyHtml: legacyOfferLetterBodyV6,
     updatedAt: new Date().toISOString(),
   };
 }

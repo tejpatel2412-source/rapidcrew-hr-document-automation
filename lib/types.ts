@@ -24,6 +24,8 @@ export interface CompanyData {
   signatoryName: string;
   signatoryDesignation: string;
   signatureDataUrl?: string;
+  /** False explicitly permits unsigned offer-letter drafts only. */
+  offerSignatureEnabled?: boolean;
   signatureWidth: number;
   signatureAlignment: Alignment;
   stampDataUrl?: string;
@@ -148,6 +150,8 @@ export interface HistoryData {
   createdAt: string;
   templateName: string;
   document: DocumentData;
+  /** Immutable inputs for new offer exports; older records are not migrated. */
+  offerSnapshot?: {company:CompanyData;employee:EmployeeData;template:TemplateData};
 }
 
 export interface BackupData {

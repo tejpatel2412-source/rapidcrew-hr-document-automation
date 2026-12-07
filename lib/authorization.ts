@@ -1,4 +1,5 @@
 import type { CompanyData, DocumentData } from './types';
+import { supportedImage } from './offer-money';
 
 export interface AuthorizationView {
   companyName: string;
@@ -15,18 +16,19 @@ export interface AuthorizationView {
 }
 
 export function buildAuthorizationView(company: CompanyData, doc: DocumentData): AuthorizationView {
-  const showStamp = company.stampEnabled !== false && doc.includeStamp !== false && Boolean(company.stampDataUrl);
+  const offer=doc.type==='offer-letter';
+  const showStamp = company.stampEnabled !== false && doc.includeStamp !== false && (offer?supportedImage(company.stampDataUrl):Boolean(company.stampDataUrl));
   return {
-    companyName: company.companyName || 'RapidCrew Solutions Private Limited',
+    companyName: offer?(company.legalCompanyName||company.companyName):company.companyName || 'RapidCrew Solutions Private Limited',
     signatureDataUrl: company.signatureDataUrl,
     stampDataUrl: company.stampDataUrl,
-    signatoryName: company.signatoryName || 'Authorized Signatory',
+    signatoryName: offer?(company.signatoryName||''):company.signatoryName || 'Authorized Signatory',
     signatoryDesignation: company.signatoryDesignation || '',
-    showSignature: Boolean(company.signatureDataUrl),
+    showSignature: offer?company.offerSignatureEnabled!==false&&supportedImage(company.signatureDataUrl):Boolean(company.signatureDataUrl),
     showStamp,
     signatureWidth: company.signatureWidth || 130,
     stampWidth: company.stampWidth || 110,
-    signatureAlignment: company.signatureAlignment || 'left',
-    stampAlignment: company.stampAlignment || 'left',
+    signatureAlignment: offer?'left':company.signatureAlignment || 'left',
+    stampAlignment: offer?'left':company.stampAlignment || 'left',
   };
 }
