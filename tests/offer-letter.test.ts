@@ -7,8 +7,8 @@ import type {EmployeeData,DocumentData} from '../lib/types';
 const employee={id:'test',employeeId:'00262',fullName:'Test Candidate',designation:'Test Analyst',joiningDate:'2025-12-10',ctc:'480000',department:'Testing'} as EmployeeData;
 const template=defaultTemplates().find(t=>t.type==='offer-letter')!;
 const doc:DocumentData={id:'d',type:'offer-letter',employeeId:employee.id,templateId:template.id,documentDate:'2025-12-04',createdAt:'',updatedAt:'',includeStamp:false};
-// Synthetic 1px test asset. Never a real signature or stamp.
-const testImage='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==';
+// Synthetic blue-bar test asset. Never a real signature or stamp.
+const testImage='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAQCAYAAABQrvyxAAAANElEQVR4nGNgGAWjYBSMgoEEjKjcE/8HxhmkAgu4u5kG0hnUAKMeGGgw5D0wCkbBKBjiAAARTwIKCmenqQAAAABJRU5ErkJggg==';
 const company={...defaultCompany,signatoryName:'TEST HR',signatoryDesignation:'TEST ROLE',signatureDataUrl:testImage,stampEnabled:false};
 const plain=(m:ReturnType<typeof resolveOfferLetter>)=>m.blocks.flatMap(b=>b.runs.map(r=>r.text)).join(' ');
 describe('offer CTC and date parsing',()=>{
