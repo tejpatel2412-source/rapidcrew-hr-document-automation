@@ -107,7 +107,13 @@ export default function CreateDocument(){
    if(freshTemplates.length)setTemplates(current=>[...current.filter(t=>t.type!==currentDoc.type),...freshTemplates]);
    return {freshCompany,freshEmployee,freshTemplate};
  }
- async function storeHistory(currentDoc:DocumentData,historyEmployee=employee,historyTemplate=template){if(!historyEmployee||!historyTemplate)return;await db.history.put({id:currentDoc.id,documentType:currentDoc.type,employeeName:historyEmployee.fullName,createdAt:new Date().toISOString(),templateName:historyTemplate.name,document:{...currentDoc,updatedAt:new Date().toISOString()}})}
+ async function storeHistory(currentDoc:DocumentData,historyEmployee=employee,historyTemplate=template,historyCompany=company){
+    if(!historyEmployee||!historyTemplate)return;
+    const offer=currentDoc.type==='offer-letter';
+    const snapshot=offer&&historyCompany?{company:historyCompany,employee:historyEmployee,template:historyTemplate}:undefined;
+    const id=offer?uid():currentDoc.id;
+    await db.history.put({id,documentType:currentDoc.type,employeeName:offer?(currentDoc.offerEmployeeName??historyEmployee.fullName):historyEmployee.fullName,createdAt:new Date().toISOString(),templateName:historyTemplate.name,document:{...currentDoc,id,updatedAt:new Date().toISOString()},offerSnapshot:snapshot});
+  }
  async function runExport(kind:'pdf'|'docx'){
    setBusy(true);
    try{
@@ -116,9 +122,9 @@ export default function CreateDocument(){
      const currentErrors=validateForExport(freshCompany,freshEmployee,currentDoc,freshTemplate);
      if(currentErrors.length){say(currentErrors[0]);return}
      if(!freshCompany||!freshEmployee||!freshTemplate)return;
-     await storeHistory(currentDoc,freshEmployee,freshTemplate);
      if(kind==='pdf')await downloadPdf(freshCompany,freshEmployee,currentDoc,freshTemplate);
      else await downloadDocx(freshCompany,freshEmployee,currentDoc,freshTemplate);
+     await storeHistory(currentDoc,freshEmployee,freshTemplate,freshCompany);
      say(kind==='pdf'?'PDF downloaded with latest data':'Word file generated with latest data');
    }catch(e){console.error(e);say(kind==='pdf'?'Unable to generate PDF.':'Unable to create Word document.')}finally{setBusy(false)}
  }
@@ -127,7 +133,7 @@ export default function CreateDocument(){
    const {freshCompany,freshEmployee,freshTemplate}=await latestDocumentData(currentDoc);
    const currentErrors=validateForExport(freshCompany,freshEmployee,currentDoc,freshTemplate);
    if(currentErrors.length){say(currentErrors[0]);return}
-   await storeHistory(currentDoc,freshEmployee,freshTemplate);
+   await storeHistory(currentDoc,freshEmployee,freshTemplate,freshCompany);
    requestAnimationFrame(()=>window.print());
  }
 

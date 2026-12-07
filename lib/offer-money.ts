@@ -17,7 +17,7 @@ export function resolveAnnualCtc(value?:string){
   const rupees=BigInt(whole),paise=BigInt((fraction+'00').slice(0,2));
   if(rupees===0n&&paise===0n)return undefined;
   const formatted=new Intl.NumberFormat('en-IN',{minimumFractionDigits:paise?2:0,maximumFractionDigits:2}).format(Number(rupees)+Number(paise)/100);
-  return {formatted,words:words(rupees)+(paise?' Rupees and '+words(paise)+' Paise':'')};
+  return {formatted,words:words(rupees)+(paise?(rupees===1n?' Rupee and ':' Rupees and ')+words(paise)+' '+(paise===1n?'Paisa':'Paise'):'')};
 }
 export function validDateOnly(value?:string){
   if(!value||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;

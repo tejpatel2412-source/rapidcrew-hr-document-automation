@@ -150,6 +150,8 @@ export interface HistoryData {
   createdAt: string;
   templateName: string;
   document: DocumentData;
+  /** Immutable inputs for new offer exports; older records are not migrated. */
+  offerSnapshot?: {company:CompanyData;employee:EmployeeData;template:TemplateData};
 }
 
 export interface BackupData {

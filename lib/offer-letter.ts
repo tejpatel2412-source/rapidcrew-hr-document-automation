@@ -37,7 +37,10 @@ export function resolveOfferLetter(company:CompanyData|undefined,employee:Employ
   body=body.replace(/<p\b[^>]*>([\s\S]*?)<\/p>/gi,(full,inner:string)=>{
     const plain=textOnly(inner);
     if(plain==='{{offer_header}}'){if(header)unresolved.add('offer_header (duplicate)');header=true;return '';}
-    if(plain==='{{hr_signature}}'){if(slot)unresolved.add('hr_signature (duplicate)');slot=true;return '<!--rc-offer-signature-->';}
+    const lines=inner.split(/<br\b[^>]*>/gi).map(textOnly).filter(Boolean);
+    if(plain==='{{hr_signature}}'||(lines[0]==='{{hr_signature}}'&&lines.slice(1).every(line=>/^\{\{(?:company_name|hr_name|signatory_name|hr_designation|signatory_designation)\}\}$/.test(line)))){
+      if(slot)unresolved.add('hr_signature (duplicate)');slot=true;return '<!--rc-offer-signature-->';
+    }
     return full;
   });
   if(slot){
@@ -49,6 +52,14 @@ export function resolveOfferLetter(company:CompanyData|undefined,employee:Employ
       remainder=remainder.replace(/^\s*<p\b[^>]*>([\s\S]*?)<\/p>/i,(full,inner:string)=>/^\{\{(?:hr_designation|signatory_designation)\}\}$/.test(textOnly(inner))?'':full);
       return marker+remainder;
     });
+  }
+  if(!slot){
+    const acceptance=/<h[1-6]\b[^>]*>\s*(?:<[^>]*>\s*)*Acceptance of Offer(?:\s*<\/[^>]*>)*\s*<\/h[1-6]>/i.exec(body);
+    const sincerely=/<p\b[^>]*>(?:(?!<\/p>)[\s\S])*?\bSincerely\s*,?(?:(?!<\/p>)[\s\S])*?<\/p>/i.exec(body);
+    if(acceptance&&sincerely&&acceptance.index<sincerely.index){
+      const section=body.slice(acceptance.index,sincerely.index);
+      body=body.slice(0,acceptance.index)+body.slice(sincerely.index)+'<!--rc-offer-signature-->'+section;slot=true;
+    }
   }
   const rendered=body.replace(/{{([^{}]*?)}}/g,(whole,key:string)=>{
     if(!Object.prototype.hasOwnProperty.call(values,key)||(requiredKeys.has(key)&&!values[key]?.trim())){
@@ -64,6 +75,7 @@ export function resolveOfferLetter(company:CompanyData|undefined,employee:Employ
   }
   if(!template&&!doc.customBodyHtml?.trim())unresolved.add('offer template missing');
   if(!body.trim())unresolved.add('offer template empty');
+  if(/\{\{|\}\}/.test(rendered))unresolved.add('incomplete or unsupported placeholder');
   const errors=checks.filter(c=>!c[1]).map(c=>c[2]);
   if(unresolved.size)errors.push('Unresolved variables: '+[...unresolved].join(', '));
   return {values,annual,header,before,after,unsignedDraft:!signatureEnabled,checks:[...checks.map(([label,ok])=>[label,ok] as [string,boolean]),['No Unresolved Variables',unresolved.size===0] as [string,boolean],['Ready to Export',errors.length===0] as [string,boolean]],errors};
