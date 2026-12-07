@@ -314,3 +314,22 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   html { scroll-behavior: auto; }
   .crm-route-transition { animation: none !important; }
 }
+
+/* Offer-only layout; other HR generators retain their existing sizing. */
+.offer-letter-page { padding: 30mm 20mm 24mm; font-size: 10.5pt; line-height: 1.35; }
+.offer-letter-page p { margin: 0 0 5pt; line-height: 1.35; }
+.offer-letter-page h3 { font-size: 11pt; margin: 5pt 0; }
+.offer-letter-page ol { list-style: decimal; padding-left: 22px; margin: 0 0 6pt; }
+.offer-letter-page li { margin: 0 0 2pt; }
+.offer-meta { display:flex; justify-content:space-between; margin: 0 0 8pt; }
+.offer-draft { color:#9b1c1c; font-weight:700; text-align:center; }
+.offer-letter-page .letterhead-top { left:20mm; width:57mm; }
+.offer-letter-page .letterhead-top img { max-height:16mm; }
+.offer-letter-page .authorization-block { margin:0 0 6pt; }
+.offer-letter-page .authorization-for,.offer-letter-page .authorization-name,.offer-letter-page .authorization-designation { font-size:10.5pt; color:#111; }
+.offer-letter-page .authorization-signature { max-height:48px; }
+.offer-letter-page .authorization-stamp { max-height:58px; }
+.offer-letter-page .letterhead-footer { font-size:9pt; left:9mm;right:9mm; }
+.offer-letter-page .letterhead-footer-row { white-space:normal; gap:5px; }
+.offer-letter-page .letterhead-address { font-size:9pt; white-space:normal; }
+@media print { .offer-letter-page { padding:30mm 20mm 24mm !important; } }

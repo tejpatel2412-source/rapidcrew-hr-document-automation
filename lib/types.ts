@@ -24,6 +24,8 @@ export interface CompanyData {
   signatoryName: string;
   signatoryDesignation: string;
   signatureDataUrl?: string;
+  /** False explicitly permits unsigned offer-letter drafts only. */
+  offerSignatureEnabled?: boolean;
   signatureWidth: number;
   signatureAlignment: Alignment;
   stampDataUrl?: string;
