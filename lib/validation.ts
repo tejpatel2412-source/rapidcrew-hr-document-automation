@@ -1,7 +1,9 @@
+import { resolveOfferLetter } from './offer-letter';
 import type { CompanyData, DocumentData, EmployeeData, TemplateData } from './types';
 import { renderPlaceholders, placeholderMap, unresolvedPlaceholders, salaryTotals } from './utils';
 
 export function validateForExport(company: CompanyData | undefined, employee: EmployeeData | undefined, doc: DocumentData, template: TemplateData | undefined) {
+  if(doc.type==='offer-letter')return resolveOfferLetter(company,employee,doc,template).errors;
   const errors:string[]=[];
   const values=placeholderMap(company,employee,doc);
   if(!company?.companyName) errors.push('Company Name is missing.');
