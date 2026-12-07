@@ -33,9 +33,11 @@ describe('Rapidcrew defaults', () => {
     expect(templates.find(t=>t.type==='offer-letter')?.bodyHtml).toContain('{{offer_validity_line}}');
     expect(templates.find(t=>t.type==='offer-letter')?.bodyHtml).toContain('{{probation_line}}');
     expect(templates.find(t=>t.type==='offer-letter')?.bodyHtml).toContain('Subject: Offer Letter for the post of {{designation}}');
-    expect(templates.find(t=>t.type==='offer-letter')?.bodyHtml).toContain('All Educational certificates');
-    expect(templates.find(t=>t.type==='offer-letter')?.bodyHtml).toContain('Acceptance of Offer');
+    expect(templates.find(t=>t.type==='offer-letter')?.bodyHtml).toContain('All educational certificates');
+    expect(templates.find(t=>t.type==='offer-letter')?.bodyHtml).toContain('I accept the offer made for the post of');
     expect(templates.find(t=>t.type==='offer-letter')?.bodyHtml).toContain('Candidate Name:');
+    expect(templates.find(t=>t.type==='offer-letter')?.bodyHtml).toContain('{{ctc_in_words}}');
+    expect(templates.find(t=>t.type==='offer-letter')?.bodyHtml).toContain('{{hr_signature}}');
     expect(templates.find(t=>t.type==='internship-offer-letter')?.name).toBe('Rapidcrew Internship Offer Letter');
     expect(templates.find(t=>t.type==='internship-offer-letter')?.bodyHtml).toContain('{{internship_start_date}}');
     expect(templates.find(t=>t.type==='internship-offer-letter')?.bodyHtml).toContain('{{stipend_line}}');
