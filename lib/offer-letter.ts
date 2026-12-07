@@ -42,6 +42,7 @@ export function resolveOfferLetter(company:CompanyData|undefined,employee:Employ
   // Also catch malformed or unsupported tokens, not just canonical variable names.
   for(const m of html.matchAll(/\{\{([^{}]*)\}\}/g))missing.add(m[1].trim());
   if(!template)missing.add('Select an Offer Letter template');
+  if(!source.replace(/<[^>]*>/g,'').replace(/&nbsp;/g,'').trim())missing.add('Offer Letter content is empty');
   checks.push({label:'No Unresolved Variables',ok:!!template&&!missing.size,error:'Resolve template variables: '+[...missing].join(', ')});
   const errors=checks.filter(c=>!c.ok).map(c=>c.error);
   const blocks:OfferBlock[]=[];
@@ -80,7 +81,7 @@ export function resolveOfferLetter(company:CompanyData|undefined,employee:Employ
         const current=++group;
         Array.from(el.children).filter(n=>n.tagName==='LI').forEach((li,i)=>append({kind:'paragraph',align:'left',runs:readRuns(li),listIndex:tag==='ol'?i+1:undefined,listGroup:current,bullet:tag==='ul'}));
       }else if(/^(p|h[1-6]|li|td|th)$/.test(tag)){
-        const a=(el as HTMLElement).style.textAlign;
+        const a=(el as HTMLElement).style.textAlign||(el.classList.contains('justify')?'justify':'');
         append({kind:tag.startsWith('h')?'heading':'paragraph',align:a==='center'||a==='right'||a==='justify'?a:'left',runs:readRuns(el)});
       }else if(el.children.length)Array.from(el.children).forEach(walk);
       else if(el.textContent?.trim())append(paragraph(el.textContent));
@@ -91,7 +92,7 @@ export function resolveOfferLetter(company:CompanyData|undefined,employee:Employ
     if(signatureIndex<0){
       const acceptance=blocks.findIndex(b=>/^(acceptance of offer|i(?:,|\s+accept))/i.test(b.runs.map(r=>r.text).join('').trim()));
       const sincerely=blocks.findIndex(b=>/^(sincerely|yours sincerely),?$/i.test(b.runs.map(r=>r.text).join('').trim()));
-      signatureIndex=sincerely>=0?sincerely+1:acceptance>=0?acceptance:blocks.length;
+      signatureIndex=sincerely>=0&&(acceptance<0||sincerely<acceptance)?sincerely+1:acceptance>=0?acceptance:blocks.length;
       blocks.splice(signatureIndex,0,{kind:'signature',align:'left',runs:[]});
       if(!used.has('hr_name')&&!used.has('signatory_name')&&!used.has('hr_designation')&&!used.has('signatory_designation'))blocks.splice(signatureIndex+1,0,paragraph(values.company_name,true));
     }
