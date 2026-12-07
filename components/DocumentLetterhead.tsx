@@ -1,14 +1,14 @@
 'use client';
 
 import type { CompanyData } from '@/lib/types';
-import { LETTERHEAD, documentLogoDataUrl } from '@/lib/letterhead';
+import { LETTERHEAD, OFFER_WORDMARK_DATA_URL, documentLogoDataUrl } from '@/lib/letterhead';
 import { getLetterheadDetails } from '@/lib/letterhead-details';
 
 export function DocumentLetterhead({ company, offer=false }: { company?: CompanyData; offer?:boolean }) {
   const details = getLetterheadDetails(company);
   return <>
     <div className="letterhead-top" aria-hidden="true">
-      <img src={documentLogoDataUrl(company)} alt="" />
+      <img src={offer?OFFER_WORDMARK_DATA_URL:documentLogoDataUrl(company)} alt="" />
     </div>
     <div className="letterhead-watermarks" aria-hidden="true">
       {Array.from({ length: offer?1:LETTERHEAD.watermarkPreviewPages }, (_, index) => (
