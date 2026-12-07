@@ -37,9 +37,9 @@ describe('document-specific placeholder values',()=>{
    expect(values.employee_name).toBe('Edited Candidate');
    expect(values.designation).toBe('Senior Analyst');
    expect(values.department).toBe('Sales');
-   expect(values.joining_date).toBe('05/10/2026');
+   expect(values.joining_date).toBe('5th October, 2026');
    expect(values.work_location).toBe('Remote');
-   expect(values.ctc).toBe('900000');
+   expect(values.ctc).toBe('9,00,000');
    expect(values.employment_type_line).toContain('Contract');
    expect(employee.fullName).toBe('Test Person');
  });
