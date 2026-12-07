@@ -262,7 +262,7 @@ function PdfOffer({company,employee,doc,template}:{company:CompanyData;employee:
       if(b.kind==='header')return <View key={i} style={{flexDirection:'row',justifyContent:'space-between',marginBottom:10}}><Text style={{fontWeight:700}}>ID- {m.employeeId}</Text><Text style={{fontWeight:700}}>Date:- {m.offerDate}</Text></View>;
       if(b.kind==='signature')return <View key={i} wrap={false} style={{flexDirection:'row',alignItems:'center',marginBottom:4,gap:10}}>{m.signature&&<Image src={m.signature} style={{width:102,height:37,objectFit:'contain'}}/>}{m.stamp&&<Image src={m.stamp} style={{width:54,height:54,objectFit:'contain'}}/>}</View>;
       if(b.kind==='spacer')return <View key={i} style={{height:14.2}}/>;
-      return <View key={i} wrap={false} style={{marginBottom:b.listGroup!==undefined?1:5,flexDirection:'row',paddingLeft:b.listGroup!==undefined?8:0}}>
+      return <View key={i} style={{marginBottom:b.listGroup!==undefined?1:5,flexDirection:'row',paddingLeft:b.listGroup!==undefined?8:0}}>
         {b.listGroup!==undefined&&<Text style={{width:15}}>{b.bullet?'•':b.listIndex+'.'}</Text>}
         <Text style={{flex:1,textAlign:b.align,fontSize:b.kind==='heading'?11:10.5}}>{b.runs.map((r,j)=><Text key={j} style={{fontWeight:r.bold||b.kind==='heading'?700:400,fontStyle:r.italic?'italic':'normal',textDecoration:r.underline?'underline':'none'}}>{r.text}</Text>)}</Text>
       </View>;
@@ -276,11 +276,12 @@ function PdfDoc(props:{company:CompanyData;employee:EmployeeData;doc:DocumentDat
 
 export async function downloadPdf(company:CompanyData,employee:EmployeeData,doc:DocumentData,template:TemplateData){
   if(doc.type==='offer-letter'){const errors=validateForExport(company,employee,doc,template);if(errors.length)throw new Error(errors.join('; '));}
-  const [logo,signature,stamp]=await Promise.all([normalizeExportImage(company.logoDataUrl),normalizeExportImage(company.signatureDataUrl),normalizeExportImage(company.stampDataUrl)]);
+  const offer=doc.type==='offer-letter';
+  const [logo,signature,stamp]=await Promise.all([normalizeExportImage(offer?undefined:company.logoDataUrl),normalizeExportImage(offer&&company.offerSignatureEnabled===false?undefined:company.signatureDataUrl),normalizeExportImage(offer&&(company.stampEnabled===false||doc.includeStamp===false)?undefined:company.stampDataUrl)]);
   const exportCompany={...company,logoDataUrl:logo?.dataUrl,signatureDataUrl:signature?.dataUrl,stampDataUrl:stamp?.dataUrl};
   const blob=await pdf(<PdfDoc company={exportCompany} employee={employee} doc={doc} template={template}/>).toBlob();
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
-  a.download=`${safeFilename(employee.fullName)}_${safeFilename(doc.type.replaceAll('-','_'))}${doc.salaryMonth?`_${doc.salaryMonth}_${doc.salaryYear}`:''}.pdf`;
+  a.download=`${safeFilename(doc.type==='offer-letter'?(doc.offerEmployeeName??employee.fullName):employee.fullName)}_${safeFilename(doc.type.replaceAll('-','_'))}${doc.type==='salary-slip'&&doc.salaryMonth?`_${doc.salaryMonth}_${doc.salaryYear}`:''}.pdf`;
   a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 
@@ -398,5 +399,5 @@ export async function downloadDocx(company:CompanyData,employee:EmployeeData,doc
     footers:{default:footer},
     children,
   }]});
-  const blob=await Packer.toBlob(out); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`${safeFilename(employee.fullName)}_${safeFilename(doc.type.replaceAll('-','_'))}.docx`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  const blob=await Packer.toBlob(out); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`${safeFilename(doc.type==='offer-letter'?(doc.offerEmployeeName??employee.fullName):employee.fullName)}_${safeFilename(doc.type.replaceAll('-','_'))}.docx`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
