@@ -29,74 +29,8 @@ import { LETTERHEAD, LETTERHEAD_MARK_DATA_URL, LETTERHEAD_WATERMARK_DATA_URL, do
 import { getLetterheadDetails } from './letterhead-details';
 import { docxLetterLayout, pdfLetterLayout } from './document-layout';
 
-function preserveRepeatedSpaces(text:string){
-  return text.replace(/ {2,}/g,(run)=>'\u00A0'.repeat(Math.max(1,run.length-1))+' ');
-}
-function cleanOrphanMarkup(input:string){
-  return input
-    .replace(/&lt;\/?(?:p|div|li|h[1-6])&gt;/gi,' ')
-    .replace(/(^|[\s\n])\/?(?:p|div|li|h[1-6])>(?=\s|[^<])/gi,'$1')
-    .replace(/\/?(?:p|div|li|h[1-6])>(?=\s|$)/gi,' ')
-    .replace(/\s+\/p>/gi,' ')
-    .replace(/\/p>(?=\s|$)/gi,' ');
-}
-function stripHtml(html:string){
-  const text=cleanOrphanMarkup(html)
-    .replace(/<br\b[^>]*>/gi,'\n')
-    .replace(/<\/(?:p|h[1-6]|li|div)>/gi,'\n')
-    .replace(/<[^>]*>/g,'')
-    .replace(/&nbsp;|&#160;/gi,'\u00A0')
-    .replace(/&ensp;/gi,'\u2002')
-    .replace(/&emsp;/gi,'\u2003')
-    .replace(/&amp;/g,'&')
-    .replace(/&#39;/g,"'")
-    .replace(/&quot;/g,'"')
-    .replace(/\n{3,}/g,'\n\n');
-  return preserveRepeatedSpaces(text).trim();
-}
-type ExportRun={text:string;bold?:boolean;italic?:boolean;underline?:boolean};
-type ExportBlock={text:string;kind:'heading'|'paragraph'|'spacer';align:'left'|'center'|'right'|'justify';gapLines?:number;runs?:ExportRun[]};
+import { cleanOrphanMarkup, htmlBlocks } from './export-markup';
 
-function decodeInlineText(input:string){
-  return preserveRepeatedSpaces(cleanOrphanMarkup(input)
-    .replace(/&nbsp;|&#160;/gi,'\u00A0')
-    .replace(/&ensp;/gi,'\u2002')
-    .replace(/&emsp;/gi,'\u2003')
-    .replace(/&amp;/g,'&')
-    .replace(/&#39;/g,"'")
-    .replace(/&quot;/g,'"'));
-}
-
-function inlineRuns(html:string):ExportRun[]{
-  const runs:ExportRun[]=[];
-  let bold=0,italic=0,underline=0;
-  const tokenRe=/(<\/?(?:strong|b|em|i|u)\b[^>]*>|<br\b[^>]*>|[^<]+)/gi;
-  for(const match of html.matchAll(tokenRe)){
-    const token=match[0];
-    if(/^<br\b/i.test(token)){runs.push({text:'\n',bold:bold>0,italic:italic>0,underline:underline>0});continue;}
-    if(/^<\/?strong\b/i.test(token)||/^<\/?b\b/i.test(token)){bold+=/^<\//.test(token)?-1:1;bold=Math.max(0,bold);continue;}
-    if(/^<\/?em\b/i.test(token)||/^<\/?i\b/i.test(token)){italic+=/^<\//.test(token)?-1:1;italic=Math.max(0,italic);continue;}
-    if(/^<\/?u\b/i.test(token)){underline+=/^<\//.test(token)?-1:1;underline=Math.max(0,underline);continue;}
-    const text=decodeInlineText(token.replace(/<[^>]*>/g,''));
-    if(text)runs.push({text,bold:bold>0,italic:italic>0,underline:underline>0});
-  }
-  return runs;
-}
-function htmlBlocks(html:string):ExportBlock[]{
-  const blocks:ExportBlock[]=[];
-  const re=/<(h[1-6]|p|li)\b([^>]*)>([\s\S]*?)<\/\1>/gi;
-  for(const match of html.matchAll(re)){
-    const tag=match[1].toLowerCase(); const attrs=match[2]||''; const raw=cleanOrphanMarkup(match[3]||''); const text=stripHtml(raw);
-    const styleAlign=(attrs.match(/text-align\s*:\s*(left|center|right|justify)/i)?.[1]?.toLowerCase()||'') as ExportBlock['align']|'';
-    if(!text){
-      if(tag==='p' && /^(?:\s|&nbsp;|&#160;|&#x[a-f0-9]+;|<br\b[^>]*>)*$/i.test(raw)) blocks.push({text:' ',kind:'spacer',align:'left',gapLines:1});
-      continue;
-    }
-    blocks.push({text,kind:tag.startsWith('h')?'heading':'paragraph',align:styleAlign||(tag.startsWith('h')?'center':'justify'),runs:inlineRuns(raw)});
-  }
-  if(blocks.length)return blocks;
-  return stripHtml(html).split(/\n+/).filter(Boolean).map(text=>({text,kind:'paragraph' as const,align:'justify' as const}));
-}
 function dataUrlBytes(dataUrl?:string){ if(!dataUrl) return undefined; const base64=dataUrl.split(',')[1]; if(!base64) return undefined; return Uint8Array.from(atob(base64), c=>c.charCodeAt(0)); }
 function loadBrowserImage(dataUrl:string){ return new Promise<HTMLImageElement>((resolve,reject)=>{const image=new window.Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('Invalid image'));image.src=dataUrl;}); }
 async function normalizeExportImage(dataUrl?:string){
@@ -229,7 +163,7 @@ function PdfSalary({company,employee,doc}:{company:CompanyData;employee:Employee
 
 function PdfLetter({company,employee,doc,template}:{company:CompanyData;employee:EmployeeData;doc:DocumentData;template:TemplateData}){
   const values=placeholderMap(company,employee,doc);
-  const rendered=renderPlaceholders(doc.customBodyHtml||template.bodyHtml,values);
+  const rendered=cleanOrphanMarkup(renderPlaceholders(doc.customBodyHtml||template.bodyHtml,values));
   const blocks=htmlBlocks(rendered);
   const layout=pdfLetterLayout(rendered);
   return <Page size={{width:PDF_A4_WIDTH,height:PDF_A4_HEIGHT}} style={[styles.page,{fontSize:layout.fontSize,lineHeight:layout.lineHeight}]} wrap={false}>
@@ -301,7 +235,7 @@ async function appendDocxAuthorization(children:(Paragraph|Table)[],company:Comp
 }
 
 export async function downloadDocx(company:CompanyData,employee:EmployeeData,doc:DocumentData,template:TemplateData){
-  const values=placeholderMap(company,employee,doc); const rendered=renderPlaceholders(doc.customBodyHtml||template.bodyHtml,values); const blocks=htmlBlocks(rendered); const letterLayout=docxLetterLayout(rendered); const children:(Paragraph|Table)[]=[];
+  const values=placeholderMap(company,employee,doc); const rendered=cleanOrphanMarkup(renderPlaceholders(doc.customBodyHtml||template.bodyHtml,values)); const blocks=htmlBlocks(rendered); const letterLayout=docxLetterLayout(rendered); const children:(Paragraph|Table)[]=[];
   if(doc.type==='salary-slip'){
     const view=buildSalarySlipView(company,employee,doc); const rowCount=Math.max(view.earnings.length,view.deductions.length,1);
     children.push(new Paragraph({alignment:AlignmentType.CENTER,children:[new TextRun({text:view.companyName,bold:true,size:26})]}));
